@@ -2057,6 +2057,24 @@ fn hook_shells() -> Vec<HookShell> {
 /// Führt `command` mit `shell` aus, `input` auf der Standardeingabe. Liefert,
 /// ob er gelang, und wie lange er brauchte.
 fn run_hook(shell: &HookShell, command: &str, input: &str) -> (bool, Duration) {
+    let run = run_hook_with_errors(shell, command, input);
+    assert!(
+        run.errors.trim().is_empty(),
+        "Fehlerausgabe: {}",
+        run.errors
+    );
+    (run.success, run.took)
+}
+
+/// Ein Hook-Aufruf mit seiner Fehlerausgabe, für Tests, die sie selbst prüfen.
+struct HookRun {
+    success: bool,
+    errors: String,
+    took: Duration,
+}
+
+/// Wie [`run_hook`], prüft die Fehlerausgabe aber nicht, sondern liefert sie.
+fn run_hook_with_errors(shell: &HookShell, command: &str, input: &str) -> HookRun {
     use std::process::{Command, Stdio};
     let started = Instant::now();
     let mut child = Command::new(&shell.program)
@@ -2074,9 +2092,11 @@ fn run_hook(shell: &HookShell, command: &str, input: &str) -> (bool, Duration) {
         .write_all(input.as_bytes())
         .unwrap();
     let output = child.wait_with_output().unwrap();
-    let errors = String::from_utf8_lossy(&output.stderr);
-    assert!(errors.trim().is_empty(), "Fehlerausgabe: {errors}");
-    (output.status.success(), started.elapsed())
+    HookRun {
+        success: output.status.success(),
+        errors: String::from_utf8_lossy(&output.stderr).into_owned(),
+        took: started.elapsed(),
+    }
 }
 
 #[test]
@@ -2108,6 +2128,13 @@ fn sessionstart_kommt_ueber_den_befehls_hook_beim_richtigen_terminal_an() {
     other.expect_silence();
 }
 
+/// Zeigt nur, dass der Befehls-Hook ohne Empfänger endet und nicht hängt. Die
+/// Person wartet nicht auf ihn: Er läuft im Hintergrund (`async: true`).
+/// Ohne Empfänger kostet der Verbindungsversuch unter Windows bis zum
+/// Timeout der Anfrage, 3 s; dazu kommen unter Last zwei PowerShell-Starts
+/// (Test-Shell und Hook). In CI brauchte ein Aufruf so schon gut 12 s.
+const HOOK_WITHOUT_RECEIVER_LIMIT: Duration = Duration::from_secs(15);
+
 #[test]
 fn ohne_empfaenger_scheitert_der_befehls_hook_nicht() {
     let status = AgentStatus::start(runtime_folder("ohne-empfaenger"), no_task_outputs()).unwrap();
@@ -2119,18 +2146,25 @@ fn ohne_empfaenger_scheitert_der_befehls_hook_nicht() {
     status.forget(1);
     let mut outcomes = Vec::new();
     for shell in hook_shells() {
-        let name = shell.name;
-        outcomes.push((name, run_hook(&shell, &command, &event)));
+        let run = run_hook_with_errors(&shell, &command, &event);
+        outcomes.push((shell.name, "Terminal abgemeldet", run));
     }
     drop(status);
     for shell in hook_shells() {
-        let name = shell.name;
-        outcomes.push((name, run_hook(&shell, &command, &event)));
+        let run = run_hook_with_errors(&shell, &command, &event);
+        outcomes.push((shell.name, "Kredr fort", run));
     }
 
-    for (name, (success, took)) in outcomes {
-        assert!(success, "{name}");
-        assert!(took < Duration::from_secs(5), "{name}: {took:?}");
+    for (name, phase, run) in outcomes {
+        let took = run.took;
+        let context = format!("{name}, {phase}, {took:?}");
+        assert!(run.success, "{context}");
+        assert!(
+            run.errors.trim().is_empty(),
+            "{context}: Fehlerausgabe: {}",
+            run.errors
+        );
+        assert!(took < HOOK_WITHOUT_RECEIVER_LIMIT, "{context}");
     }
 }
 
