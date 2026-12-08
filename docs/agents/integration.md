@@ -10,7 +10,7 @@ Gilt, wenn mehrere Tickets in eigenen Worktrees entstehen und nacheinander in ei
 
 ## Nach jedem Merge in den Integrationszweig
 
-1. Pushen. CI läuft nur für Pull Requests und `main`: Gibt es für den Integrationszweig noch keinen PR, jetzt den Entwurfs-PR öffnen.
+1. Pushen. CI läuft nur für Pull Requests (ADR 0009): Gibt es für den Integrationszweig noch keinen PR, jetzt den Entwurfs-PR öffnen.
 2. Auf den CI-Lauf dieses Pushs warten: `gh pr checks <pr> --watch --fail-fast`.
 3. Grün: Der Merge gilt als fertig, der nächste darf beginnen.
 4. Rot: Keine weiteren Merges. Den fehlgeschlagenen Schritt lesen (`gh run view <id> --log-failed`) und die Ursache klären, bevor es weitergeht. Ein Test, der lokal grün und in CI rot ist, zeigt meist einen echten Fehler unter Last, keinen Zufall.
