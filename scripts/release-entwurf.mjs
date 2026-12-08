@@ -10,12 +10,6 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const [tag, dir] = process.argv.slice(2);
-if (!tag || !dir) {
-  console.error("Aufruf: node scripts/release-entwurf.mjs <tag> <ordner>");
-  process.exit(1);
-}
-
 function gh(args) {
   return execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 }
@@ -25,6 +19,9 @@ function fail(message) {
   process.exit(1);
 }
 
+const [tag, dir] = process.argv.slice(2);
+if (!tag || !dir) fail("Aufruf: node scripts/release-entwurf.mjs <tag> <ordner>");
+
 const installers = readdirSync(dir).filter((name) => name.endsWith("-setup.exe"));
 if (installers.length !== 1) {
   fail(`Erwartet genau einen Installer in ${dir}, gefunden: ${installers.length}.`);
@@ -33,7 +30,9 @@ const installer = join(dir, installers[0]);
 const signatureFile = `${installer}.sig`;
 if (!existsSync(signatureFile)) fail(`Signatur fehlt: ${signatureFile}`);
 
-const version = tag.replace(/^v/, "");
+// Dass Tag und Version zusammenpassen, prüft schon der Job „bauen“.
+const packageJson = new URL("../package.json", import.meta.url);
+const { version } = JSON.parse(readFileSync(packageJson, "utf8"));
 
 // Als Entwurf: Text und Vorabversion setzt die Person, bevor sie es veröffentlicht.
 gh([
@@ -52,7 +51,9 @@ const assets = JSON.parse(gh(["release", "view", tag, "--json", "assets"])).asse
 const matching = assets.filter((asset) => asset.name === basename(installer));
 const url = matching.length === 1 ? matching[0].apiUrl : undefined;
 if (!/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/releases\/assets\/\d+$/.test(url ?? "")) {
-  fail(`Keine Asset-ID für ${basename(installer)} am Entwurf ${tag} gefunden.`);
+  fail(
+    `Keine Asset-ID für ${basename(installer)} am Entwurf ${tag}: ${matching.length} passende Assets, Adresse ${url ?? "keine"}.`,
+  );
 }
 
 // Der Updater sucht zuerst nach Plattform mit Installer-Art, dann nach Plattform allein.
