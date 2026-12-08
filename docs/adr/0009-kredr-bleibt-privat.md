@@ -4,7 +4,7 @@ Das Repository bleibt für immer privat. Nur eine Person nutzt Kredr, auf mehrer
 
 - Das Ruleset „main schützen“ greift in privaten Repos des Free-Plans nicht. Secret Scanning und Push Protection gibt es dort ebenfalls nicht.
 - CI läuft nur bei Pull Requests, nicht zusätzlich bei jedem Push auf `main`. Windows-Minuten zählen bei privaten Repos doppelt, und jeder Stand auf `main` kommt ohnehin über einen geprüften PR.
-- Der Updater bezieht über die GitHub-API mit der Anmeldung der Person. Der Kern holt bei jeder Suche das Token mit `gh auth token`, fragt das neueste veröffentlichte, stabile Release ab und lädt dessen Asset `latest.json` und danach den Installer, jeweils mit `Authorization: Bearer <token>` und `Accept: application/octet-stream`. Das Token speichert Kredr nicht, und es steht in keinem Protokoll und keinem Originaltext eines Fehlers. Fehlt `gh`, ist es nicht angemeldet oder antwortet GitHub mit 401 oder 404, scheitert die Aktualisierung mit dem Grund Anmeldung. Signaturschlüssel und Plugin bleiben wie in ADR 0007.
+- Der Updater bezieht `latest.json` und den Installer über die GitHub-API mit der Anmeldung der Person. Der Kern holt bei jeder Suche das Token mit `gh auth token`, fragt das neueste veröffentlichte, stabile Release ab und lädt dessen Asset `latest.json` und danach den Installer, jeweils mit `Authorization: Bearer <token>` und `Accept: application/octet-stream`. Das Token speichert Kredr nicht, und es steht in keinem Protokoll und keinem Originaltext eines Fehlers. Fehlt `gh`, ist es nicht angemeldet oder antwortet GitHub mit 401 oder 404, scheitert die Aktualisierung mit dem Grund Anmeldung. Signaturschlüssel und Plugin bleiben wie in ADR 0007.
 
 ## Erwogene Alternativen
 
@@ -15,7 +15,7 @@ Das Repository bleibt für immer privat. Nur eine Person nutzt Kredr, auf mehrer
 ## Folgen
 
 - Die Suche nach einer neuen Version braucht ein angemeldetes `gh`. Ohne Anmeldung nennt Kredr den Grund mit dem Hinweis auf `gh auth login`. Die Suche von selbst bleibt dabei stumm wie jede gescheiterte automatische Suche.
-- Das Token reicht weiter als nötig: Es ist die volle Anmeldung von `gh`. In Kauf genommen, weil es nur an `api.github.com` geht und nicht gespeichert wird.
+- Das Token reicht weiter als nötig: Es ist die volle Anmeldung von `gh`. In Kauf genommen, weil es nur an `api.github.com` gehen soll und nicht gespeichert wird. Dass GitHubs Weiterleitung auf den Download-Server `Authorization` nicht mitnimmt, ist beim Bau am echten Download zu bestätigen.
 - Neuerungen öffnen die Release-Seite im Browser. Die zeigt nur an, wer dort bei GitHub angemeldet ist.
 - Fassungen bis 0.7.0 laden anonym über `releases/latest/download/latest.json` und bekommen im privaten Repository 404. Der einmalige Umstieg steht in `docs/agents/release.md`: 0.8.0 veröffentlichen, solange das Repository noch öffentlich ist, und erst danach auf privat stellen.
 - Was bis 0.7.0 öffentlich war, bleibt draußen: veröffentlichte Installer, Release-Texte und Klone und Forks des Quellcodes lassen sich nicht zurückholen.

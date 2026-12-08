@@ -1,6 +1,6 @@
 # Kredr
 
-Eine schlanke Werkbank für Claude-Code-Agenten unter Windows: mehrere Agenten in Terminals, die Dateien der Projekte und die Versionsverwaltung in einem Fenster, ohne das Gewicht eines vollen Editors.
+Eine schlanke Werkbank für Claude-Code-Agenten unter Windows: mehrere Agenten in Terminals, die Dateien der Projekte und die Versionskontrolle in einem Fenster, ohne das Gewicht eines vollen Editors.
 
 Das Repository ist privat, und nur eine Person nutzt Kredr, auf mehreren eigenen Rechnern ([ADR 0009](docs/adr/0009-kredr-bleibt-privat.md)).
 
@@ -13,21 +13,21 @@ Das Repository ist privat, und nur eine Person nutzt Kredr, auf mehreren eigenen
 - Neue Agenten per Tastenkürzel (`Ctrl+Shift+A`), Terminals mit PowerShell oder Git Bash (`` Ctrl+Shift+` ``).
 - Die Agenten-Ansicht zeigt für jedes Terminal, ob sein Agent arbeitet, fertig ist oder auf eine Eingabe wartet, samt Subagenten. Der Status kommt aus Hooks von Claude Code; die Einstellungen von Claude Code liest und ändert Kredr nicht.
 - Wartet ein Agent, meldet Kredr das über eine Windows-Benachrichtigung und das Symbol in der Taskleiste. Ein Klick führt zum richtigen Tab.
-- `claude` in einem Terminal macht den Tab zum Agenten ([ADR 0006](docs/adr/0006-agenten-aus-dem-terminal-per-shell-funktion.md)). Endet die Sitzung, wird der Tab wieder ein Terminal.
+- `claude` in einem Terminal macht den Tab zum Agenten ([ADR 0006](docs/adr/0006-agenten-aus-dem-terminal-per-shell-funktion.md)). Endet Claude Code, wird der Tab wieder ein Terminal.
 - Schließt man ein Fenster, kommen die Agenten beim nächsten Öffnen mit ihren Gesprächen am selben Platz zurück, auch nach einem Neustart des Rechners ([ADR 0003](docs/adr/0003-agenten-fortsetzen-statt-weiterlaufen.md)).
 - Terminal auf Basis von [xterm.js](https://xtermjs.org) mit WebGL.
 
 ### Workspaces und Hauptbereich
 
-- Mehrere Projekte in einem Fenster bilden einen Workspace ([ADR 0004](docs/adr/0004-workspaces-intern-ohne-zusammenfuehren.md)): ein Explorer, eine Suche, Versionsverwaltung für jedes Repository, Agenten nach Projekt gruppiert.
+- Mehrere Projekte in einem Fenster bilden einen Workspace ([ADR 0004](docs/adr/0004-workspaces-intern-ohne-zusammenfuehren.md)): ein Explorer, eine Suche, Versionskontrolle für jedes Repository, Agenten nach Projekt gruppiert.
 - Der Hauptbereich lässt sich frei in Gruppen mit eigener Tab-Leiste teilen. Die Aufteilung wird je Projekt und Workspace gespeichert.
 - Ein Projekt ist in genau einem Fenster offen; Fenster gibt es beliebig viele.
 
-### Dateien und Versionsverwaltung
+### Dateien und Versionskontrolle
 
 - Explorer mit Git-Farben, Schnellöffnen (`Ctrl+P`) und Suche über alle Projekte des Fensters.
 - Dateiansicht mit Syntaxhervorhebung und einfachen Änderungen ([Monaco](https://microsoft.github.io/monaco-editor/)), Markdown-Vorschau und Bildbetrachter.
-- Änderungen prüfen, vormerken und committen, Diff, Verlauf, Branches und Synchronisieren mit GitHub.
+- Änderungen prüfen, auswählen und committen, Diff, Verlauf, Branches und Synchronisieren mit GitHub.
 
 ### Windows
 
@@ -42,7 +42,7 @@ Im Repository:
 npm run installieren
 ```
 
-Das Skript baut den Installer aus dem aktuellen Stand und installiert ihn still für die angemeldete Person, ohne Administratorrechte. Läuft Kredr noch, wartet es, bis Kredr geschlossen ist, und startet es danach neu.
+Das Skript baut den Installer aus dem aktuellen Stand und installiert ihn still für die angemeldete Person, ohne Administratorrechte. Läuft Kredr noch, wartet es, bis Kredr geschlossen ist. Danach startet es Kredr.
 
 Der Installer trägt „Mit Kredr öffnen“ ins Kontextmenü des Explorers ein und legt einen Ordner mit dem Befehl `kredr` in den `PATH` der Person. Die Deinstallation (Windows-Einstellungen → Apps) entfernt beides wieder.
 
@@ -56,7 +56,7 @@ Installierte Fassungen suchen beim Start und alle 3 Stunden nach einer neuen Ver
 | --- | --- |
 | Windows 11 | Kredr läuft nur unter Windows 11. |
 | [Claude Code](https://docs.claude.com/claude-code) | „Neuer Agent“. Der Startbefehl lässt sich in den Einstellungen ändern. |
-| [Git](https://git-scm.com/download/win) | Versionsverwaltung und Git Bash. Alles andere geht auch ohne Git. |
+| [Git](https://git-scm.com/download/win) | Versionskontrolle und Git Bash. Alles andere geht auch ohne Git. |
 | [GitHub CLI](https://cli.github.com) (`gh`), angemeldet | Suche nach einer neuen Version und Download. |
 
 ## Tastenkürzel
@@ -69,7 +69,7 @@ Die Kürzel folgen den Standardkürzeln von VS Code unter Windows.
 | `` Ctrl+Shift+` `` | Neues Terminal |
 | `Ctrl+P` | Datei schnell öffnen |
 | `Ctrl+B` | Seitenleiste ein/aus |
-| `Ctrl+Shift+E` / `F` / `G` | Explorer / Suche / Versionsverwaltung |
+| `Ctrl+Shift+E` / `F` / `G` | Explorer / Suche / Versionskontrolle |
 | `Ctrl+\` | Nach rechts teilen |
 | `Ctrl+K`, `Ctrl+\` | Nach unten teilen |
 | `Ctrl+1` … `Ctrl+8` | Zu Gruppe 1 bis 8 |
@@ -110,7 +110,7 @@ CI läuft nur bei Pull Requests, nicht bei Pushes auf `main` (ADR 0009).
 | Ordner | Inhalt |
 | --- | --- |
 | [`src/`](src) | Oberfläche: React 19, TypeScript, Vite, Vitest |
-| [`src-tauri/`](src-tauri) | Kern: Rust und Tauri 2 – Terminals, Agentenstatus, Projektdateien, Versionsverwaltung, Workspaces, Aktualisierung |
+| [`src-tauri/`](src-tauri) | Kern: Rust und Tauri 2 – Terminals, Agentenstatus, Projektdateien, Versionskontrolle, Workspaces, Aktualisierung |
 | [`docs/adr/`](docs/adr) | Architekturentscheidungen |
 | [`docs/agents/`](docs/agents) | Abläufe für Agenten: Issues, Integration, Release |
 | [`GLOSSARY.md`](GLOSSARY.md) | Die Begriffe von Code, Oberfläche und Issues |
