@@ -1,9 +1,10 @@
 name: Prüfen
 
+# Nur bei Pull Requests, nicht zusätzlich bei jedem Push auf main: Im Free-Plan zählen
+# Windows-Minuten bei privaten Repos doppelt, und main bekommt jeden Stand über einen
+# geprüften PR (ADR 0009).
 on:
   pull_request:
-  push:
-    branches: [main]
 
 # Bewusst ohne cancel-in-progress: Beim Umsetzen eines Specs landet jeder Ticket-Merge als eigener
 # Push im Integrationszweig, und jeder braucht ein eigenes Ergebnis. Abgebrochene Läufe haben in

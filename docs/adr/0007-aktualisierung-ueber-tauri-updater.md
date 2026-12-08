@@ -1,6 +1,6 @@
 # Aktualisierung über das Tauri-Updater-Plugin mit eigenem Signaturschlüssel
 
-Kredr aktualisiert sich über `tauri-plugin-updater`. Das Plugin liest die `latest.json` des neuesten stabilen GitHub-Releases (`releases/latest/download/latest.json`), lädt den NSIS-Installer und prüft ihn gegen einen öffentlichen Schlüssel, der fest in `tauri.conf.json` steht. Den privaten Schlüssel samt Passwort hält das Repository als GitHub-Secret. `release.yml` signiert damit und lädt `latest.json` und die `.sig`-Datei zum Release hoch. Sichtbar wird ein Release erst, wenn die Person den Entwurf veröffentlicht. Vorabversionen liefert `releases/latest` nie aus.
+Kredr aktualisiert sich über `tauri-plugin-updater`. Das Plugin liest die `latest.json` des neuesten stabilen GitHub-Releases (`releases/latest/download/latest.json`; Bezugsweg abgelöst durch [ADR 0009](0009-kredr-bleibt-privat.md)), lädt den NSIS-Installer und prüft ihn gegen einen öffentlichen Schlüssel, der fest in `tauri.conf.json` steht. Den privaten Schlüssel samt Passwort hält das Repository als GitHub-Secret. `release.yml` signiert damit und lädt `latest.json` und die `.sig`-Datei zum Release hoch. Sichtbar wird ein Release erst, wenn die Person den Entwurf veröffentlicht. Vorabversionen liefert `releases/latest` nie aus.
 
 Diese Signatur ist unabhängig von der Authenticode-Signatur, auf die Kredr bewusst verzichtet (siehe `docs/agents/release.md`), und kostet nichts.
 
