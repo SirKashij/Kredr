@@ -22,7 +22,7 @@ export type Phase =
   | "failed";
 
 /** Warum eine Aktualisierung scheiterte, eingeordnet vom Kern. */
-export type FailureCause = "network" | "signature" | "installer" | "unknown";
+export type FailureCause = "network" | "signature" | "installer" | "login" | "unknown";
 
 /** Was der Kern über die Aktualisierung weiß. */
 export interface AppUpdateState {
@@ -144,6 +144,7 @@ const CAUSE_TEXTS: Record<FailureCause, MessageKey> = {
   network: "appUpdate.cause.network",
   signature: "appUpdate.cause.signature",
   installer: "appUpdate.cause.installer",
+  login: "appUpdate.cause.login",
   unknown: "appUpdate.cause.unknown",
 };
 

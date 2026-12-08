@@ -805,8 +805,9 @@ pub fn settings_changed(app: &AppHandle, settings: &Settings) {
 
 /// Sucht von selbst einmal nach einer neuen Version und bietet sie an. Mit
 /// `by_setting` nur, wenn die Einstellung es erlaubt. Ohne Netz oder bei einer
-/// kaputten `latest.json` bleibt es still; die nächste Suche versucht es erneut.
-async fn offer_found(app: &AppHandle, by_setting: bool) {
+/// kaputten `latest.json` oder ohne Anmeldung bei GitHub bleibt es still; die
+/// nächste Suche versucht es erneut.
+pub(crate) async fn offer_found<R: Runtime>(app: &AppHandle<R>, by_setting: bool) {
     let enabled = !by_setting || app.state::<SettingsStore>().get().check_for_updates;
     let updates = app.state::<AppUpdates>();
     let Some(SearchOutcome::Found(version)) =

@@ -211,6 +211,7 @@ test.each([
   ["network", "Keine Verbindung zu GitHub."],
   ["signature", "Signatur ungültig."],
   ["installer", "Der Installer ließ sich nicht starten."],
+  ["login", "Nicht bei GitHub angemeldet. Einmal „gh auth login“ ausführen."],
   ["unknown", "Unerwarteter Fehler."],
 ] as const)("ein Fehlschlag mit Grund %s nennt ihn in einem Satz", async (cause, sentence) => {
   const core = fakePorts(none);

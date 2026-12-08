@@ -23,9 +23,9 @@ use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 use tauri::{App, Listener, Manager, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent};
 
 use crate::app_update::{
-    app_update_answer, app_update_cancel, app_update_check, app_update_now, window_poll_answer,
-    AppUpdateState, AppUpdates, CheckResult, FailureCause, Phase, SimulatedUpdater, UpdateReasons,
-    Updater, WindowPolls,
+    app_update_answer, app_update_cancel, app_update_check, app_update_now, offer_found,
+    window_poll_answer, AppUpdateState, AppUpdates, CheckResult, FailureCause, Phase,
+    SimulatedUpdater, UpdateReasons, Updater, WindowPolls,
 };
 use crate::arrangement_store::ArrangementStore;
 use crate::notifications::Notifications;
@@ -677,20 +677,69 @@ fn der_vorgespielte_download_scheitert_im_netz_und_an_der_signatur() {
     }
 }
 
-#[test]
-fn ohne_vorgespielte_version_findet_die_entwicklungsfassung_nichts() {
-    let app = crate::manage_per_window(mock_builder())
+/// Die Entwicklungsfassung mit dem vorgespielten Updater, der `version`
+/// anbietet und an `failure` scheitert; noch hat sie nichts gefunden.
+fn searching(version: Option<&str>, failure: Option<FailureCause>) -> App<MockRuntime> {
+    crate::manage_per_window(mock_builder())
         .manage(AppUpdates::new(
             "0.5.0".into(),
             None,
             false,
-            Updater::Simulated(SimulatedUpdater::new(None, None, Duration::ZERO)),
+            Updater::Simulated(SimulatedUpdater::new(
+                version.map(str::to_owned),
+                failure,
+                Duration::ZERO,
+            )),
         ))
         .build(mock_context(noop_assets()))
-        .expect("die Mock-App sollte starten");
+        .expect("die Mock-App sollte starten")
+}
+
+#[test]
+fn ohne_vorgespielte_version_findet_die_entwicklungsfassung_nichts() {
+    let app = searching(None, None);
 
     let checked = block_on(app_update_check(app.handle().clone(), app.state()));
 
     assert_eq!(checked, Ok(CheckResult::Development));
     assert_eq!(state(&app).phase, Phase::None);
+}
+
+#[test]
+fn ohne_anmeldung_scheitert_schon_jetzt_suchen() {
+    let app = searching(Some("0.6.0"), Some(FailureCause::Login));
+
+    let checked = block_on(app_update_check(app.handle().clone(), app.state()));
+
+    let Ok(CheckResult::Failed(failure)) = checked else {
+        panic!("die Suche sollte scheitern: {checked:?}");
+    };
+    assert_eq!(failure.cause, FailureCause::Login);
+    assert!(failure.error.contains("gh auth login"), "{failure:?}");
+    // Die Oberfläche kennt den Grund als `"login"`.
+    assert_eq!(serde_json::to_value(&failure).unwrap()["cause"], "login");
+    assert_eq!(state(&app).phase, Phase::None);
+}
+
+#[test]
+fn ohne_anmeldung_bleibt_die_suche_von_selbst_stumm() {
+    let app = searching(Some("0.6.0"), Some(FailureCause::Login));
+
+    block_on(offer_found(app.handle(), false));
+
+    let silent = state(&app);
+    assert_eq!(silent.phase, Phase::None);
+    assert_eq!(silent.version, None);
+    assert_eq!(silent.cause, None);
+}
+
+#[test]
+fn mit_anmeldung_bietet_die_suche_von_selbst_die_version_an() {
+    let app = searching(Some("0.6.0"), None);
+
+    block_on(offer_found(app.handle(), false));
+
+    let offered = state(&app);
+    assert_eq!(offered.phase, Phase::Offered);
+    assert_eq!(offered.version.as_deref(), Some("0.6.0"));
 }

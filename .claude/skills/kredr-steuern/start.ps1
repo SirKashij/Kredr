@@ -15,8 +15,9 @@ param(
   # Ablauf lädt sie zum Schein und kehrt nach „Installieren“ zum Angebot zurück.
   [string]$Aktualisierung = "",
   # Grund, an dem der vorgespielte Ablauf scheitert: network und signature beim
-  # Download, installer bei der Installation. Nur mit -Aktualisierung.
-  [ValidateSet("", "network", "signature", "installer")]
+  # Download, installer bei der Installation, login schon bei der Suche (dann bietet
+  # der Kern nichts an, und „Jetzt suchen“ scheitert). Die ersten drei nur mit -Aktualisierung.
+  [ValidateSet("", "network", "signature", "installer", "login")]
   [string]$Fehlschlag = "",
   [int]$Port = 9333
 )

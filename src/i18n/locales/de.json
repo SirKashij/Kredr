@@ -327,6 +327,7 @@
   "appUpdate.cause.network": "Keine Verbindung zu GitHub.",
   "appUpdate.cause.signature": "Signatur ungültig.",
   "appUpdate.cause.installer": "Der Installer ließ sich nicht starten.",
+  "appUpdate.cause.login": "Nicht bei GitHub angemeldet. Einmal „gh auth login“ ausführen.",
   "appUpdate.cause.unknown": "Unerwarteter Fehler.",
   "appUpdate.check": "Jetzt suchen",
   "appUpdate.check.searching": "Suche …",
