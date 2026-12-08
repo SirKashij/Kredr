@@ -26,6 +26,9 @@ pub enum FailureCause {
     Signature,
     /// Der Installer ließ sich nicht starten.
     Installer,
+    /// Kredr ist nicht bei GitHub angemeldet: `gh` fehlt oder ist nicht
+    /// angemeldet, oder GitHub lehnt die Anmeldung ab.
+    Login,
     /// Alles andere, etwa ein Schreibfehler auf der Platte.
     Unknown,
 }
@@ -290,9 +293,10 @@ async fn ask_github<R: Runtime>(
 /// Nennt diese Variable der Entwicklungsfassung eine Version, etwa `0.6.0`,
 /// bietet der vorgespielte Updater sie an.
 const SIMULATED_UPDATE: &str = "KREDR_SIMULATED_UPDATE";
-/// Nennt diese Variable einen Grund (`network`, `signature`, `installer`),
-/// scheitert der vorgespielte Ablauf daran: die ersten beiden beim Download,
-/// der letzte bei der Installation.
+/// Nennt diese Variable einen Grund (`network`, `signature`, `installer`,
+/// `login`), scheitert der vorgespielte Ablauf daran: die ersten beiden beim
+/// Download, `installer` bei der Installation und `login` schon bei der
+/// Suche, wo der Grund auch im echten Ablauf entsteht.
 const SIMULATED_FAILURE: &str = "KREDR_SIMULATED_FAILURE";
 /// So lange braucht der vorgespielte Download für zehn Prozent.
 const SIMULATED_PACE: Duration = Duration::from_millis(400);
@@ -341,6 +345,9 @@ impl SimulatedUpdater {
     }
 
     fn check(&self) -> SearchOutcome {
+        if self.failure == Some(FailureCause::Login) {
+            return SearchOutcome::Failed(simulated_failure(FailureCause::Login));
+        }
         match &self.version {
             Some(version) => SearchOutcome::Found(version.clone()),
             None => SearchOutcome::Development,
@@ -387,6 +394,7 @@ fn simulated_cause(name: &str) -> Option<FailureCause> {
         "network" => Some(FailureCause::Network),
         "signature" => Some(FailureCause::Signature),
         "installer" => Some(FailureCause::Installer),
+        "login" => Some(FailureCause::Login),
         _ => None,
     }
 }
@@ -397,7 +405,27 @@ fn simulated_failure(cause: FailureCause) -> Failure {
         FailureCause::Network => "error sending request for url (https://github.com/SirKashij/Kredr/releases/download/v0.6.0/Kredr_0.6.0_x64-setup.exe)",
         FailureCause::Signature => "The signature verification failed: Signature verification failed",
         FailureCause::Installer => "Das System kann die angegebene Datei nicht finden. (os error 2)",
+        FailureCause::Login => "gh auth token: no oauth token found for github.com. To get started with GitHub CLI, please run:  gh auth login",
         FailureCause::Unknown => "Failed to format date",
     };
     Failure::new(cause, error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn die_namen_aus_kredr_simulated_failure_ergeben_ihren_grund() {
+        let cases = [
+            ("network", Some(FailureCause::Network)),
+            ("signature", Some(FailureCause::Signature)),
+            ("installer", Some(FailureCause::Installer)),
+            ("login", Some(FailureCause::Login)),
+            ("unbekannt", None),
+        ];
+        for (name, cause) in cases {
+            assert_eq!(simulated_cause(name), cause, "{name}");
+        }
+    }
 }

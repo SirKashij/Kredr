@@ -120,4 +120,14 @@ describe("Jetzt suchen bei abgeschalteter Suche", () => {
 
     expect(host.textContent).toContain("Suche fehlgeschlagen. Keine Verbindung zu GitHub.");
   });
+
+  it("nennt bei fehlender Anmeldung bei GitHub, was zu tun ist", async () => {
+    core.result = { outcome: "failed", cause: "login", error: "no oauth token found" };
+
+    await searchNow();
+
+    expect(host.textContent).toContain(
+      "Suche fehlgeschlagen. Nicht bei GitHub angemeldet. Einmal „gh auth login“ ausführen.",
+    );
+  });
 });
