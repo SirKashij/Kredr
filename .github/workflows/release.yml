@@ -49,27 +49,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build -- --config src-tauri/tauri.updater.conf.json
 
-      # latest.json zeigt auf den Installer im Release des Tags. Über
-      # releases/latest/download/latest.json ist sie erst nach dem Veröffentlichen erreichbar.
-      - name: latest.json schreiben
-        shell: pwsh
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $nsis = "src-tauri/target/release/bundle/nsis"
-          $installer = @(Get-ChildItem "$nsis/*-setup.exe")
-          if ($installer.Count -ne 1) { throw "Erwartet genau einen Installer, gefunden: $($installer.Count)." }
-          $installer = $installer[0]
-          $signature = (Get-Content "$($installer.FullName).sig" -Raw).Trim()
-          $url = "https://github.com/${{ github.repository }}/releases/download/v$version/$($installer.Name)"
-          # Der Updater sucht zuerst nach Plattform mit Installer-Art, dann nach Plattform allein.
-          $platform = @{ signature = $signature; url = $url }
-          [ordered]@{
-            version = $version
-            notes = ""
-            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", [cultureinfo]::InvariantCulture)
-            platforms = [ordered]@{ "windows-x86_64" = $platform; "windows-x86_64-nsis" = $platform }
-          } | ConvertTo-Json -Depth 5 | Set-Content "$nsis/latest.json" -Encoding utf8NoBOM
-
+      # latest.json entsteht erst beim Anlegen des Release, denn sie braucht die Asset-ID des
+      # hochgeladenen Installers.
       - name: Installer hochladen
         uses: actions/upload-artifact@v7
         with:
@@ -77,7 +58,6 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*-setup.exe
             src-tauri/target/release/bundle/nsis/*-setup.exe.sig
-            src-tauri/target/release/bundle/nsis/latest.json
           if-no-files-found: error
 
   veroeffentlichen:
@@ -87,17 +67,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           name: installer
           path: installer
 
-      # Als Entwurf: Text und Vorabversion setzt die Person, bevor sie es veröffentlicht.
+      # Legt den Entwurf mit Installer und .sig an, liest die Asset-ID des Installers und lädt
+      # danach latest.json mit dessen API-Adresse nach.
       - name: Release als Entwurf anlegen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "${{ github.ref_name }}"
-          installer/*-setup.exe installer/*-setup.exe.sig installer/latest.json
-          --repo "${{ github.repository }}" --draft --generate-notes
-          --title "Kredr ${GITHUB_REF_NAME#v}"
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release-entwurf.mjs "${{ github.ref_name }}" installer
