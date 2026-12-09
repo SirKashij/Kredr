@@ -121,6 +121,7 @@ _Vermeiden_: seam, adapter
 
 **Bezugsquelle**:
 Woher der Plugin-Updater bei einer Suche nach einer neuen Version `latest.json` lädt. Sie holt bei jeder Suche das Token über `gh auth token`, fragt die API von GitHub nach dem neuesten veröffentlichten, stabilen Release und gibt die API-Adresse seines Assets `latest.json` mit der Anmeldung heraus, den **Endpunkt**. Ihre Fehler ordnet sie selbst ein: fehlende Anmeldung, 401 und 404 als Anmeldung, Netzfehler als Netz, ein Release ohne `latest.json` als unbekannt. Das Token steht in keinem Originaltext. Im Code heißen sie `source` und `Endpoint`.
+_Vermeiden_: Bezugsweg
 
 **Abgelehnte Version**:
 Die neue Version, die die Person mit „Später“ aufgeschoben hat. Kredr merkt sie sich im Benutzerdatenverzeichnis und bietet sie nicht wieder als Hinweis an, auch nach einem Neustart nicht; eine andere neue Version schon. Sucht die Person selbst mit „Jetzt suchen“ in den Einstellungen, bietet Kredr auch die abgelehnte Version wieder an. Im Code heißt sie `declined`.
