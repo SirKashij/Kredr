@@ -116,8 +116,11 @@ Kredr aus `npm run tauri dev`, im Gegensatz zur installierten Fassung. Sie sucht
 _Vermeiden_: Dev-Build, Debug-Version
 
 **Updater**:
-Der Teil des Kerns, der nach einer neuen Version sucht, sie herunterlädt, ihre Signatur prüft und den Installer startet; seine Fehler kommen schon mit eingeordnetem Grund heraus. Die Fassung wählt ihn beim Start: Die installierte Fassung nimmt den **Plugin-Updater** mit `tauri-plugin-updater`; woher er `latest.json` lädt, ermittelt bei jeder Suche die **Bezugsquelle** (`source`) aus dem neuesten veröffentlichten, stabilen Release. Die Entwicklungsfassung den **vorgespielten Updater**, der den vorgespielten Ablauf liefert. Im Code heißen sie `Updater`, `PluginUpdater` und `SimulatedUpdater`.
+Der Teil des Kerns, der nach einer neuen Version sucht, sie herunterlädt, ihre Signatur prüft und den Installer startet; seine Fehler kommen schon mit eingeordnetem Grund heraus. Die Fassung wählt ihn beim Start: Die installierte Fassung nimmt den **Plugin-Updater** mit `tauri-plugin-updater`, die Entwicklungsfassung den **vorgespielten Updater**, der den vorgespielten Ablauf liefert. Im Code heißen sie `Updater`, `PluginUpdater` und `SimulatedUpdater`.
 _Vermeiden_: seam, adapter
+
+**Bezugsquelle**:
+Woher der Plugin-Updater bei einer Suche nach einer neuen Version `latest.json` lädt. Sie holt bei jeder Suche das Token über `gh auth token`, fragt die API von GitHub nach dem neuesten veröffentlichten, stabilen Release und gibt die API-Adresse seines Assets `latest.json` mit der Anmeldung heraus, den **Endpunkt**. Ihre Fehler ordnet sie selbst ein: fehlende Anmeldung, 401 und 404 als Anmeldung, Netzfehler als Netz, ein Release ohne `latest.json` als unbekannt. Das Token steht in keinem Originaltext. Im Code heißen sie `source` und `Endpoint`.
 
 **Abgelehnte Version**:
 Die neue Version, die die Person mit „Später“ aufgeschoben hat. Kredr merkt sie sich im Benutzerdatenverzeichnis und bietet sie nicht wieder als Hinweis an, auch nach einem Neustart nicht; eine andere neue Version schon. Sucht die Person selbst mit „Jetzt suchen“ in den Einstellungen, bietet Kredr auch die abgelehnte Version wieder an. Im Code heißt sie `declined`.

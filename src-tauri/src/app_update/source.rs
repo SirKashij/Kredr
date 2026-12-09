@@ -12,7 +12,7 @@ use super::updater::{Failure, FailureCause};
 
 /// Das neueste veröffentlichte, stabile Release; Entwürfe und
 /// Vorabversionen liefert GitHub hier nicht.
-pub const LATEST_RELEASE: &str = "https://api.github.com/repos/SirKashij/Kredr/releases/latest";
+const LATEST_RELEASE: &str = "https://api.github.com/repos/SirKashij/Kredr/releases/latest";
 /// Der Name des Assets mit der Beschreibung der Version.
 const MANIFEST: &str = "latest.json";
 
@@ -42,15 +42,15 @@ impl Endpoint {
 }
 
 /// Die Antwort von GitHub: Status und Inhalt.
-pub struct Reply {
-    pub status: u16,
-    pub body: String,
+struct Reply {
+    status: u16,
+    body: String,
 }
 
 /// Ermittelt den Endpunkt. `token` ist das Ergebnis von `gh auth token`, im
 /// Fehlerfall mit dem Originaltext; `fetch` fragt eine Adresse mit dem Token
 /// ab und scheitert nur am Netz, ebenfalls mit dem Originaltext.
-pub async fn locate<Fetch, Fetching>(
+async fn locate<Fetch, Fetching>(
     token: Result<String, String>,
     fetch: Fetch,
 ) -> Result<Endpoint, Failure>
@@ -63,7 +63,7 @@ where
     let reply = fetch(LATEST_RELEASE, token.clone())
         .await
         .map_err(|error| failed(FailureCause::Network, error))?;
-    let status = |cause| {
+    let rejected = |cause| {
         failed(
             cause,
             format!("GET {LATEST_RELEASE}: {} {}", reply.status, reply.body),
@@ -71,9 +71,9 @@ where
     };
     match reply.status {
         200..=299 => {}
-        401 | 404 => return Err(status(FailureCause::Login)),
-        500..=599 => return Err(status(FailureCause::Network)),
-        _ => return Err(status(FailureCause::Unknown)),
+        401 | 404 => return Err(rejected(FailureCause::Login)),
+        500..=599 => return Err(rejected(FailureCause::Network)),
+        _ => return Err(rejected(FailureCause::Unknown)),
     }
     let release: serde_json::Value = serde_json::from_str(&reply.body)
         .map_err(|error| failed(FailureCause::Unknown, format!("{error}: {}", reply.body)))?;
@@ -124,11 +124,7 @@ fn gh_auth_token() -> Result<String, String> {
 
 /// Fragt `url` bei der API von GitHub mit `token` ab.
 async fn fetch(url: &'static str, token: String) -> Result<Reply, String> {
-    // Wie im Plugin-Updater: rustls braucht einen Anbieter. Ist schon einer
-    // eingerichtet, bleibt er.
-    if rustls::crypto::CryptoProvider::get_default().is_none() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    }
+    ensure_crypto_provider();
     let response = reqwest::Client::builder()
         .user_agent(concat!("Kredr/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(30))
@@ -146,8 +142,16 @@ async fn fetch(url: &'static str, token: String) -> Result<Reply, String> {
     Ok(Reply { status, body })
 }
 
+/// Richtet für rustls den Anbieter ein wie der Plugin-Updater; ist schon
+/// einer eingerichtet, bleibt er.
+fn ensure_crypto_provider() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+}
+
 /// `text` ohne `token`.
-pub fn redact(text: &str, token: &str) -> String {
+fn redact(text: &str, token: &str) -> String {
     if token.is_empty() {
         return text.to_string();
     }
@@ -256,21 +260,25 @@ mod tests {
     }
 
     /// GitHub leitet den Download eines Assets auf einen anderen Host um.
-    /// Der Client ist gebaut wie im Plugin-Updater.
+    /// Der Client ist gebaut wie im Plugin-Updater. Beide Server haben
+    /// denselben Port, damit nur der Host wechselt.
     #[test]
     fn bei_der_weiterleitung_geht_die_anmeldung_nicht_an_den_fremden_host() {
-        let foreign = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let foreign_port = foreign.server_addr().to_ip().unwrap().port();
-        let api = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let api_port = api.server_addr().to_ip().unwrap().port();
+        const LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
+        let foreign = tiny_http::Server::http("127.0.0.2:0").unwrap();
+        let port = foreign.server_addr().to_ip().unwrap().port();
+        let api = tiny_http::Server::http(("127.0.0.1", port)).unwrap();
 
         let redirecting = std::thread::spawn(move || {
-            let request = api.recv().unwrap();
+            let request = api
+                .recv_timeout(LIMIT)
+                .unwrap()
+                .expect("die Anfrage an die API kam nicht an");
             let had_token = request
                 .headers()
                 .iter()
                 .any(|h| h.field.equiv("Authorization"));
-            let location = format!("http://localhost:{foreign_port}/asset");
+            let location = format!("http://127.0.0.2:{port}/asset");
             let header = tiny_http::Header::from_bytes("Location", location).unwrap();
             request
                 .respond(tiny_http::Response::empty(302).with_header(header))
@@ -278,7 +286,10 @@ mod tests {
             had_token
         });
         let serving = std::thread::spawn(move || {
-            let request = foreign.recv().unwrap();
+            let request = foreign
+                .recv_timeout(LIMIT)
+                .unwrap()
+                .expect("die Weiterleitung kam nicht beim fremden Host an");
             let names: Vec<String> = request
                 .headers()
                 .iter()
@@ -291,14 +302,13 @@ mod tests {
         });
 
         let endpoint = Endpoint {
-            url: format!("http://127.0.0.1:{api_port}/asset"),
+            url: format!("http://127.0.0.1:{port}/asset"),
             token: TOKEN.to_string(),
         };
-        if rustls::crypto::CryptoProvider::get_default().is_none() {
-            let _ = rustls::crypto::ring::default_provider().install_default();
-        }
+        ensure_crypto_provider();
         let status = tauri::async_runtime::block_on(async {
             let mut request = reqwest::ClientBuilder::new()
+                .timeout(LIMIT)
                 .build()
                 .unwrap()
                 .get(&endpoint.url);

@@ -204,10 +204,11 @@ pub struct PluginUpdater {
 /// Was der Plugin-Updater zwischen den Schritten hält.
 #[derive(Default)]
 struct Held {
-    /// Je gefundener Version das `Update` der letzten Suche, die sie fand.
-    /// Nach Version, damit eine spätere Suche nicht austauscht, was der
-    /// Zustand gerade anbietet oder lädt.
-    found: HashMap<String, Update>,
+    /// Je gefundener Version das `Update` der letzten Suche, die sie fand,
+    /// mit dem Endpunkt, über den sie es fand; er schwärzt Fehler des
+    /// Downloads. Nach Version, damit eine spätere Suche nicht austauscht,
+    /// was der Zustand gerade anbietet oder lädt.
+    found: HashMap<String, (Update, source::Endpoint)>,
     /// Der zuletzt geladene und geprüfte Installer mit seinem `Update`.
     /// Geschachtelt, damit der Plugin-Updater klein bleibt.
     installer: Option<Box<(Update, Vec<u8>)>>,
@@ -226,7 +227,7 @@ impl PluginUpdater {
                     .lock()
                     .unwrap()
                     .found
-                    .insert(version.clone(), update);
+                    .insert(version.clone(), (update, endpoint));
                 SearchOutcome::Found(version)
             }
             Ok(None) => SearchOutcome::Current,
@@ -241,8 +242,8 @@ impl PluginUpdater {
         version: &str,
         mut progress: impl FnMut(u64, Option<u64>),
     ) -> Result<(), Failure> {
-        let update = self.held.lock().unwrap().found.get(version).cloned();
-        let Some(update) = update else {
+        let found = self.held.lock().unwrap().found.get(version).cloned();
+        let Some((update, endpoint)) = found else {
             return Err(Failure::new(
                 FailureCause::Unknown,
                 format!("Version {version} wurde nicht gefunden"),
@@ -258,7 +259,7 @@ impl PluginUpdater {
                 || {},
             )
             .await
-            .map_err(|error| redact_with(&update, Failure::of_plugin(error, Step::Download)))?;
+            .map_err(|error| endpoint.redact(Failure::of_plugin(error, Step::Download)))?;
         self.held.lock().unwrap().installer = Some(Box::new((update, bytes)));
         Ok(())
     }
@@ -280,17 +281,6 @@ impl PluginUpdater {
             Failure::of_plugin(error, Step::Install)
         })
     }
-}
-
-/// `failure` ohne das Token, mit dem `update` lädt.
-fn redact_with(update: &Update, failure: Failure) -> Failure {
-    let token = update
-        .headers
-        .get("Authorization")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .unwrap_or_default();
-    Failure::new(failure.cause, source::redact(&failure.error, token))
 }
 
 /// Fragt GitHub über `endpoint` nach einer neuen Version. Das `Update`
