@@ -105,11 +105,11 @@ Ein veröffentlichtes, stabiles Release, das neuer ist als die installierte Fass
 _Vermeiden_: Update (für die Version selbst), Build
 
 **Neuerungen**:
-Die Release-Seite einer neuen Version auf GitHub mit ihrem Release-Text. Kredr öffnet sie im Browser.
+Die Release-Seite einer neuen Version auf GitHub mit ihrem Release-Text. Kredr öffnet sie im Browser; sie geht nur auf, wenn man dort bei GitHub angemeldet ist.
 _Vermeiden_: Changelog, Release Notes, Patchnotes
 
 **Suche nach einer neuen Version**:
-Die Frage an GitHub, ob es eine neue Version gibt. Von selbst sucht Kredr kurz nach dem Start, sofort beim Anschalten und danach alle 3 Stunden, solange die Einstellung „Nach Aktualisierungen suchen“ an ist; eine gescheiterte Suche von selbst bleibt stumm. „Jetzt suchen“ in den Einstellungen sucht immer und nennt das Ergebnis: neue Version, aktuell oder gescheitert mit Grund. Eine gescheiterte Suche ist kein Fehlschlag. Die Entwicklungsfassung sucht nie; „Jetzt suchen“ sagt ihr das, außer sie spielt mit `KREDR_SIMULATED_FAILURE=login` die fehlende Anmeldung vor.
+Die Frage an GitHub, ob es eine neue Version gibt. Kredr fragt mit der Anmeldung aus `gh`, die es bei jeder Suche neu holt und nicht speichert; fehlt sie, scheitert die Suche am Grund Anmeldung. Von selbst sucht Kredr kurz nach dem Start, sofort beim Anschalten und danach alle 3 Stunden, solange die Einstellung „Nach Aktualisierungen suchen“ an ist; eine gescheiterte Suche von selbst bleibt stumm. „Jetzt suchen“ in den Einstellungen sucht immer und nennt das Ergebnis: neue Version, aktuell oder gescheitert mit Grund. Eine gescheiterte Suche ist kein Fehlschlag. Die Entwicklungsfassung sucht nie; „Jetzt suchen“ sagt ihr das, außer sie spielt mit `KREDR_SIMULATED_FAILURE=login` die fehlende Anmeldung vor.
 
 **Entwicklungsfassung**:
 Kredr aus `npm run tauri dev`, im Gegensatz zur installierten Fassung. Sie sucht nie nach einer neuen Version und installiert keine, damit sie sich nicht selbst überschreibt; eine Aktualisierung spielt sie höchstens vor. Im **vorgespielten Ablauf** bietet sie eine Version an, die nur zum Abnehmen der Oberfläche existiert, genannt in der Umgebungsvariable `KREDR_SIMULATED_UPDATE`. Er läuft im Kern für alle Fenster wie echt, mit Rundfrage, Rückfrage und vorgespieltem Download, bis kurz vor den Installer: Die Fenster speichern ihre Aufteilungen, der Kern schreibt die Notiz für den Neustart, verwirft sie gleich wieder und bietet die Version erneut an, ohne Neustart. Auf Wunsch scheitert er an einem Grund aus `KREDR_SIMULATED_FAILURE` (`network`, `signature`, `installer`, `login`); bei `login` scheitert schon die Suche. Ohne Version findet die Entwicklungsfassung nie etwas. Im Code heißt die laufende Fassung `Edition`; sie wählt beim Start den Updater.
@@ -118,6 +118,9 @@ _Vermeiden_: Dev-Build, Debug-Version
 **Updater**:
 Der Teil des Kerns, der nach einer neuen Version sucht, sie herunterlädt, ihre Signatur prüft und den Installer startet; seine Fehler kommen schon mit eingeordnetem Grund heraus. Die Fassung wählt ihn beim Start: Die installierte Fassung nimmt den **Plugin-Updater** mit `tauri-plugin-updater`, die Entwicklungsfassung den **vorgespielten Updater**, der den vorgespielten Ablauf liefert. Im Code heißen sie `Updater`, `PluginUpdater` und `SimulatedUpdater`.
 _Vermeiden_: seam, adapter
+
+**Bezugsquelle**:
+Woher der Plugin-Updater bei einer Suche nach einer neuen Version `latest.json` lädt. Sie holt bei jeder Suche das Token über `gh auth token`, fragt die API von GitHub nach dem neuesten veröffentlichten, stabilen Release und gibt die API-Adresse seines Assets `latest.json` mit der Anmeldung heraus, den **Endpunkt**. Ihre Fehler ordnet sie selbst ein: fehlende Anmeldung, 401 und 404 als Anmeldung, Netzfehler als Netz, ein Release ohne `latest.json` als unbekannt. Das Token steht in keinem Originaltext. Im Code heißen sie `source` und `Endpoint`.
 
 **Abgelehnte Version**:
 Die neue Version, die die Person mit „Später“ aufgeschoben hat. Kredr merkt sie sich im Benutzerdatenverzeichnis und bietet sie nicht wieder als Hinweis an, auch nach einem Neustart nicht; eine andere neue Version schon. Sucht die Person selbst mit „Jetzt suchen“ in den Einstellungen, bietet Kredr auch die abgelehnte Version wieder an. Im Code heißt sie `declined`.

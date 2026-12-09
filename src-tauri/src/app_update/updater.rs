@@ -14,7 +14,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use super::AppUpdates;
+use super::{source, AppUpdates};
 
 /// Warum eine Aktualisierung scheiterte, kurz genug für einen Satz.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -174,6 +174,14 @@ pub fn failure_cause(error: &tauri_plugin_updater::Error, step: Step) -> Failure
         | Error::SignedVersionMismatch { .. }
         | Error::MissingSignedVersion => FailureCause::Signature,
         _ if step == Step::Install => FailureCause::Installer,
+        // So meldet das Plugin, dass GitHub das Asset mit der Anmeldung ablehnt.
+        Error::Network(message)
+            if ["status: 401", "status: 404"]
+                .iter()
+                .any(|status| message.contains(status)) =>
+        {
+            FailureCause::Login
+        }
         Error::Reqwest(_) | Error::Network(_) | Error::ReleaseNotFound => FailureCause::Network,
         _ => FailureCause::Unknown,
     }
@@ -196,10 +204,11 @@ pub struct PluginUpdater {
 /// Was der Plugin-Updater zwischen den Schritten hält.
 #[derive(Default)]
 struct Held {
-    /// Je gefundener Version das `Update` der letzten Suche, die sie fand.
-    /// Nach Version, damit eine spätere Suche nicht austauscht, was der
-    /// Zustand gerade anbietet oder lädt.
-    found: HashMap<String, Update>,
+    /// Je gefundener Version das `Update` der letzten Suche, die sie fand,
+    /// mit dem Endpunkt, über den sie es fand; er schwärzt Fehler des
+    /// Downloads. Nach Version, damit eine spätere Suche nicht austauscht,
+    /// was der Zustand gerade anbietet oder lädt.
+    found: HashMap<String, (Update, source::Endpoint)>,
     /// Der zuletzt geladene und geprüfte Installer mit seinem `Update`.
     /// Geschachtelt, damit der Plugin-Updater klein bleibt.
     installer: Option<Box<(Update, Vec<u8>)>>,
@@ -207,18 +216,24 @@ struct Held {
 
 impl PluginUpdater {
     async fn check<R: Runtime>(&self, app: &AppHandle<R>) -> SearchOutcome {
-        match ask_github(app).await {
+        let endpoint = match source::locate_with_gh().await {
+            Ok(endpoint) => endpoint,
+            Err(failure) => return SearchOutcome::Failed(failure),
+        };
+        match ask_github(app, &endpoint).await {
             Ok(Some(update)) => {
                 let version = update.version.clone();
                 self.held
                     .lock()
                     .unwrap()
                     .found
-                    .insert(version.clone(), update);
+                    .insert(version.clone(), (update, endpoint));
                 SearchOutcome::Found(version)
             }
             Ok(None) => SearchOutcome::Current,
-            Err(error) => SearchOutcome::Failed(Failure::of_plugin(error, Step::Check)),
+            Err(error) => {
+                SearchOutcome::Failed(endpoint.redact(Failure::of_plugin(error, Step::Check)))
+            }
         }
     }
 
@@ -227,8 +242,8 @@ impl PluginUpdater {
         version: &str,
         mut progress: impl FnMut(u64, Option<u64>),
     ) -> Result<(), Failure> {
-        let update = self.held.lock().unwrap().found.get(version).cloned();
-        let Some(update) = update else {
+        let found = self.held.lock().unwrap().found.get(version).cloned();
+        let Some((update, endpoint)) = found else {
             return Err(Failure::new(
                 FailureCause::Unknown,
                 format!("Version {version} wurde nicht gefunden"),
@@ -244,7 +259,7 @@ impl PluginUpdater {
                 || {},
             )
             .await
-            .map_err(|error| Failure::of_plugin(error, Step::Download))?;
+            .map_err(|error| endpoint.redact(Failure::of_plugin(error, Step::Download)))?;
         self.held.lock().unwrap().installer = Some(Box::new((update, bytes)));
         Ok(())
     }
@@ -268,9 +283,11 @@ impl PluginUpdater {
     }
 }
 
-/// Fragt GitHub nach einer neuen Version.
+/// Fragt GitHub über `endpoint` nach einer neuen Version. Das `Update`
+/// behält dessen Header für den Download.
 async fn ask_github<R: Runtime>(
     app: &AppHandle<R>,
+    endpoint: &source::Endpoint,
 ) -> Result<Option<Update>, tauri_plugin_updater::Error> {
     let handle = app.clone();
     // Unter Windows beendet der Updater Kredr nach dem Start des Installers
@@ -278,8 +295,13 @@ async fn ask_github<R: Runtime>(
     // Vorher merkt sich Kredr die offenen Fenster für den Neustart mit der
     // Version, die gerade installiert wird, und räumt auf wie das Plugin ohne
     // eigenen Hook.
-    let updater = app
+    let mut builder = app
         .updater_builder()
+        .endpoints(vec![endpoint.url.parse()?])?;
+    for (name, value) in endpoint.headers() {
+        builder = builder.header(name, value)?;
+    }
+    let updater = builder
         .on_before_exit(move || {
             if let Some(target) = handle.state::<AppUpdates>().state().version {
                 crate::projects::remember_windows_for_restart(&handle, &target);

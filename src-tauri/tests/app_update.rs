@@ -449,6 +449,21 @@ fn der_grund_eines_fehlschlags_wird_eingeordnet() {
             FailureCause::Network,
         ),
         (
+            Error::Network("Download request failed with status: 401 Unauthorized".into()),
+            Step::Download,
+            FailureCause::Login,
+        ),
+        (
+            Error::Network("Download request failed with status: 404 Not Found".into()),
+            Step::Download,
+            FailureCause::Login,
+        ),
+        (
+            Error::Network("Download request failed with status: 502 Bad Gateway".into()),
+            Step::Download,
+            FailureCause::Network,
+        ),
+        (
             Error::MissingSignedVersion,
             Step::Download,
             FailureCause::Signature,

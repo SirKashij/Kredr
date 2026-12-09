@@ -16,6 +16,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-updater = "2"
+# Wie im Plugin-Updater: reqwest mit rustls und dem Anbieter `ring`, damit nichts Neues gebaut wird.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["sync", "time"] }
 portable-pty = "0.9"
 serde = { version = "1", features = ["derive"] }
